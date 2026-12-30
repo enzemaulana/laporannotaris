@@ -287,7 +287,7 @@ export async function updateWorkItem(
         projectName: data.projectName,
         entityName: data.entityName,
         clientName: data.clientName,
-        debtorCount: data.debtorCount ?? 1,
+        debtorCount: data.debtorCount ?? 0,
         serviceType: data.serviceType,
         unitBlock: data.unitBlock,
         deedNumber: data.deedNumber,
@@ -307,7 +307,7 @@ export async function updateWorkItem(
     : {
         entityName: data.entityName,
         clientName: data.clientName,
-        debtorCount: data.debtorCount ?? 1,
+        debtorCount: data.debtorCount ?? 0,
         serviceType: data.serviceType,
         unitBlock: data.unitBlock,
         deedNumber: data.deedNumber,

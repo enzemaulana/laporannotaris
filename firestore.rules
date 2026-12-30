@@ -165,7 +165,7 @@ service cloud.firestore {
           'completedDate', 'status', 'priority', 'picName', 'attachmentUrl',
           'notes', 'createdByUid', 'updatedByUid', 'createdAt', 'updatedAt'
         ])
-        && (!('debtorCount' in data) || (data.debtorCount is int && data.debtorCount >= 1 && data.debtorCount <= 100000))
+        && (!('debtorCount' in data) || (data.debtorCount is int && data.debtorCount >= 0 && data.debtorCount <= 100000))
         && data.recordNumber is string && data.recordNumber.size() <= 60
         && isValidDivision(data.division)
         && isValidCategoryKey(data.categoryKey)

@@ -41,7 +41,7 @@ export function WorkItemModal({
   const [partnerId, setPartnerId] = useState<string>(initialPartnerId);
   const [entityName, setEntityName] = useState('');
   const [clientName, setClientName] = useState('');
-  const [debtorCount, setDebtorCount] = useState<number>(1);
+  const [debtorCount, setDebtorCount] = useState<string>('');
   const [serviceType, setServiceType] = useState('');
   const [unitBlock, setUnitBlock] = useState('');
   const [deedNumber, setDeedNumber] = useState('');
@@ -82,8 +82,10 @@ export function WorkItemModal({
       setClientName(editingItem.clientName);
       setDebtorCount(
         isBatchDebtorCategory(editingItem.categoryKey)
-          ? Math.max(1, Number(editingItem.debtorCount) || 1)
-          : 1,
+          ? editingItem.debtorCount !== undefined
+            ? String(Math.max(0, Math.round(Number(editingItem.debtorCount) || 0)))
+            : ''
+          : '',
       );
       setServiceType(editingItem.serviceType);
       setUnitBlock(editingItem.unitBlock);
@@ -112,7 +114,7 @@ export function WorkItemModal({
       setPartnerId(initialPartnerId || defaultPartners[0]?.id || '');
       setEntityName('');
       setClientName('');
-      setDebtorCount(1);
+      setDebtorCount('');
       setServiceType(catMeta.serviceSuggestions[0] ?? '');
       setUnitBlock('');
       setDeedNumber('');
@@ -142,6 +144,9 @@ export function WorkItemModal({
     }
     if (!editingItem) {
       setServiceType(nextMeta.serviceSuggestions[0] ?? '');
+      setDebtorCount('');
+    } else if (editingItem.categoryKey !== nextKey) {
+      setDebtorCount('');
     }
   };
 
@@ -154,6 +159,19 @@ export function WorkItemModal({
     const selectedPartner = meta.hasPartners ? partners.find((p) => p.id === partnerId) : undefined;
     const parts = parseDateParts(receivedDate);
 
+    if (meta.hasPartners && debtorCount.trim() === '') {
+      setError('Jumlah debitur wajib diisi (bisa dimulai dari angka 0).');
+      setSaving(false);
+      return;
+    }
+
+    const parsedDebtorCount = meta.hasPartners ? Math.max(0, Math.round(Number(debtorCount))) : 1;
+    if (meta.hasPartners && (!Number.isFinite(parsedDebtorCount) || parsedDebtorCount > 100000)) {
+      setError('Jumlah debitur harus berupa angka antara 0 sampai 100.000.');
+      setSaving(false);
+      return;
+    }
+
     try {
       await onSave(
         {
@@ -165,9 +183,9 @@ export function WorkItemModal({
           projectName: selectedPartner?.projectName ?? '',
           entityName: meta.usesEntityName ? entityName : '',
           clientName: meta.hasPartners
-            ? `${selectedPartner?.companyName ?? meta.label} (${Math.max(1, Math.round(debtorCount))} debitur)`
+            ? `${selectedPartner?.companyName ?? meta.label} (${parsedDebtorCount} debitur)`
             : clientName,
-          debtorCount: meta.hasPartners ? Math.max(1, Math.round(debtorCount)) : 1,
+          debtorCount: parsedDebtorCount,
           serviceType,
           unitBlock,
           deedNumber,
@@ -337,18 +355,75 @@ export function WorkItemModal({
                 <label className={labelCls}>
                   Jumlah Debitur ({meta.key === 'FIDUSIA' ? 'Cabang Ini' : 'Perusahaan Ini'}) *
                 </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={100000}
-                  step={1}
-                  value={debtorCount}
-                  disabled={isLockedForStaff}
-                  onChange={(e) => setDebtorCount(Math.max(1, Math.round(Number(e.target.value) || 1)))}
-                  placeholder="Contoh: 25"
-                  required
-                  className={`${inputCls} tabular-nums font-medium`}
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100000}
+                    step={1}
+                    autoComplete="off"
+                    inputMode="numeric"
+                    list={`debtor-count-options-${categoryKey}`}
+                    value={debtorCount}
+                    disabled={isLockedForStaff}
+                    onChange={(e) => setDebtorCount(e.target.value)}
+                    required
+                    className={`${inputCls} tabular-nums font-medium`}
+                  />
+                  <select
+                    aria-label="Pilih angka jumlah debitur"
+                    disabled={isLockedForStaff}
+                    value={
+                      [...Array.from({ length: 101 }, (_, i) => String(i)), '150', '200', '250', '300', '500'].includes(
+                        debtorCount.trim(),
+                      )
+                        ? debtorCount.trim()
+                        : ''
+                    }
+                    onChange={(e) => {
+                      if (e.target.value !== '') setDebtorCount(e.target.value);
+                    }}
+                    className="w-28 shrink-0 px-2.5 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20 focus:border-[#1E3A5F] tabular-nums cursor-pointer disabled:bg-slate-100 disabled:text-slate-500"
+                  >
+                    <option value="">Pilih</option>
+                    {Array.from({ length: 101 }, (_, i) => (
+                      <option key={i} value={String(i)}>
+                        {i}
+                      </option>
+                    ))}
+                    <option value="150">150</option>
+                    <option value="200">200</option>
+                    <option value="250">250</option>
+                    <option value="300">300</option>
+                    <option value="500">500</option>
+                  </select>
+                </div>
+                <datalist id={`debtor-count-options-${categoryKey}`}>
+                  {[0, 1, 2, 3, 4, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 500].map((num) => (
+                    <option key={num} value={num} />
+                  ))}
+                </datalist>
+                {!isLockedForStaff && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {['0', '1', '5', '10', '20', '25', '50', '100'].map((preset) => {
+                      const active = debtorCount.trim() === preset;
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setDebtorCount(preset)}
+                          className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors tabular-nums cursor-pointer ${
+                            active
+                              ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             ) : (
               <div>

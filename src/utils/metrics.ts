@@ -7,7 +7,7 @@ export function isBatchDebtorCategory(categoryKey: CategoryKey): boolean {
 export function getDebtorCount(item: WorkItem): number {
   if (isBatchDebtorCategory(item.categoryKey)) {
     const num = Math.round(Number(item.debtorCount));
-    return Number.isFinite(num) && num >= 1 ? num : 1;
+    return Number.isFinite(num) && num >= 0 ? num : 0;
   }
   return 1;
 }

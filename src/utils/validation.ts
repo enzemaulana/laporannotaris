@@ -29,11 +29,11 @@ export function validateWorkItemInput(input: WorkItemInput): {
   }
 
   const isBatchCount = meta.hasPartners;
-  const rawDebtorCount = Math.round(Number(input.debtorCount ?? 1));
+  const rawDebtorCount = Math.round(Number(input.debtorCount ?? (isBatchCount ? 0 : 1)));
   const debtorCount = isBatchCount ? rawDebtorCount : 1;
 
-  if (isBatchCount && (!Number.isFinite(rawDebtorCount) || rawDebtorCount < 1 || rawDebtorCount > 100000)) {
-    return { valid: false, error: 'Jumlah debitur harus berupa angka antara 1 sampai 100.000.', sanitized: input };
+  if (isBatchCount && (!Number.isFinite(rawDebtorCount) || rawDebtorCount < 0 || rawDebtorCount > 100000)) {
+    return { valid: false, error: 'Jumlah debitur harus berupa angka antara 0 sampai 100.000.', sanitized: input };
   }
 
   const partnerNameCleaned = meta.hasPartners ? cleanText(input.partnerName, 160) : '';
