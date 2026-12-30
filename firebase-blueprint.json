@@ -1,0 +1,412 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Profil pengguna dan hak akses (RBAC) kantor Notaris & PPAT.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID pengguna.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Alamat email Google terverifikasi.",
+          "format": "email",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nama tampilan pengguna.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Role otorisasi pengguna.",
+          "enum": ["admin", "staff", "pending"]
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Status keaktifan akun untuk mengakses data kantor."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembuatan akun."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembaruan terakhir."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "isActive", "createdAt", "updatedAt"]
+    },
+    "Partner": {
+      "title": "Partner",
+      "description": "Master data perusahaan developer (BTN Conven, BSN Syariah) dan cabang Fidusia (FIF Pandeglang, FIF Rangkas).",
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "string",
+          "description": "Grup layanan mitra.",
+          "enum": ["BTN_CONVEN", "BSN_SYARIAH", "FIDUSIA"]
+        },
+        "companyName": {
+          "type": "string",
+          "description": "Nama perusahaan developer atau cabang FIF.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "projectName": {
+          "type": "string",
+          "description": "Nama perumahan untuk BTN Conven / BSN Syariah (kosong untuk Fidusia).",
+          "maxLength": 160
+        },
+        "notes": {
+          "type": "string",
+          "description": "Keterangan tingkat perusahaan/cabang.",
+          "maxLength": 2000
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Status aktif mitra."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Urutan tampilan mitra."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID pembuat data.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID pengubah terakhir.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembuatan."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembaruan terakhir."
+        }
+      },
+      "required": [
+        "group",
+        "companyName",
+        "projectName",
+        "notes",
+        "isActive",
+        "sortOrder",
+        "createdByUid",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkItem": {
+      "title": "WorkItem",
+      "description": "Catatan laporan kerjaan Notaris & PPAT untuk seluruh 9 kategori.",
+      "type": "object",
+      "properties": {
+        "recordNumber": {
+          "type": "string",
+          "description": "Nomor berkas internal kantor.",
+          "maxLength": 60
+        },
+        "division": {
+          "type": "string",
+          "description": "Divisi pekerjaan utama.",
+          "enum": ["PPAT", "NOTARIS"]
+        },
+        "categoryKey": {
+          "type": "string",
+          "description": "Salah satu dari 9 kategori laporan.",
+          "enum": [
+            "PPAT_PERORANGAN",
+            "BTN_CONVEN",
+            "BSN_SYARIAH",
+            "FIDUSIA",
+            "PT",
+            "CV",
+            "YAYASAN",
+            "PT_PERORANGAN",
+            "LAINNYA"
+          ]
+        },
+        "partnerId": {
+          "type": "string",
+          "description": "Referensi ID partner (kosong jika tidak terkait mitra).",
+          "maxLength": 128
+        },
+        "partnerName": {
+          "type": "string",
+          "description": "Snapshot nama perusahaan/cabang mitra.",
+          "maxLength": 160
+        },
+        "projectName": {
+          "type": "string",
+          "description": "Snapshot nama perumahan.",
+          "maxLength": 160
+        },
+        "entityName": {
+          "type": "string",
+          "description": "Nama badan untuk PT, CV, Yayasan, PT Perorangan, dan Lainnya.",
+          "maxLength": 200
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Nama debitur atau penghadap/klien (untuk Fidusia otomatis berisi label cabang/jumlah debitur).",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "debtorCount": {
+          "type": "number",
+          "description": "Jumlah debitur per cabang/entri (digunakan untuk Fidusia, default 1 untuk kategori lainnya)."
+        },
+        "serviceType": {
+          "type": "string",
+          "description": "Jenis pekerjaan/akta.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "unitBlock": {
+          "type": "string",
+          "description": "Nomor blok atau unit rumah (opsional).",
+          "maxLength": 80
+        },
+        "deedNumber": {
+          "type": "string",
+          "description": "Nomor akta resmi (opsional).",
+          "maxLength": 80
+        },
+        "receivedDate": {
+          "type": "string",
+          "description": "Tanggal laporan/berkas masuk dalam format YYYY-MM-DD.",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "reportYear": {
+          "type": "number",
+          "description": "Tahun laporan (2020 hingga 2060)."
+        },
+        "reportMonth": {
+          "type": "number",
+          "description": "Bulan laporan (1 hingga 12)."
+        },
+        "targetDate": {
+          "type": "string",
+          "description": "Tanggal target selesai (kosong atau YYYY-MM-DD).",
+          "maxLength": 10
+        },
+        "completedDate": {
+          "type": "string",
+          "description": "Tanggal selesai aktual (kosong atau YYYY-MM-DD).",
+          "maxLength": 10
+        },
+        "status": {
+          "type": "string",
+          "description": "Status tahapan pengerjaan.",
+          "enum": [
+            "BERKAS_MASUK",
+            "PENGECEKAN",
+            "PAJAK",
+            "AKAD_TTD",
+            "PROSES_BPN",
+            "MENUNGGU_BANK",
+            "SELESAI",
+            "TERTUNDA",
+            "BATAL"
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "description": "Tingkat prioritas berkas.",
+          "enum": ["NORMAL", "PRIORITAS"]
+        },
+        "picName": {
+          "type": "string",
+          "description": "Nama staf penanggung jawab.",
+          "maxLength": 120
+        },
+        "attachmentUrl": {
+          "type": "string",
+          "description": "Tautan eksternal dokumen scan (kosong atau URL http/https).",
+          "maxLength": 500
+        },
+        "notes": {
+          "type": "string",
+          "description": "Keterangan pekerjaan/debitur.",
+          "maxLength": 2000
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID pembuat record.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID pengubah terakhir.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembuatan."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembaruan terakhir."
+        }
+      },
+      "required": [
+        "recordNumber",
+        "division",
+        "categoryKey",
+        "partnerId",
+        "partnerName",
+        "projectName",
+        "entityName",
+        "clientName",
+        "serviceType",
+        "unitBlock",
+        "deedNumber",
+        "receivedDate",
+        "reportYear",
+        "reportMonth",
+        "targetDate",
+        "completedDate",
+        "status",
+        "priority",
+        "picName",
+        "attachmentUrl",
+        "notes",
+        "createdByUid",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProgressLog": {
+      "title": "ProgressLog",
+      "description": "Riwayat perubahan status berkas pekerjaan (append-only audit log).",
+      "type": "object",
+      "properties": {
+        "statusFrom": {
+          "type": "string",
+          "description": "Status sebelumnya.",
+          "maxLength": 40
+        },
+        "statusTo": {
+          "type": "string",
+          "description": "Status baru.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "note": {
+          "type": "string",
+          "description": "Catatan perubahan progres.",
+          "maxLength": 1000
+        },
+        "actorUid": {
+          "type": "string",
+          "description": "UID pelaku perubahan.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "description": "Nama pelaku perubahan.",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp log."
+        }
+      },
+      "required": ["statusFrom", "statusTo", "note", "actorUid", "actorName", "createdAt"]
+    },
+    "OfficeSettings": {
+      "title": "OfficeSettings",
+      "description": "Identitas dan profil kop laporan kantor Notaris & PPAT.",
+      "type": "object",
+      "properties": {
+        "officeName": {
+          "type": "string",
+          "description": "Nama resmi kantor.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "officeSubtitle": {
+          "type": "string",
+          "description": "Jabatan / subjudul kop laporan.",
+          "maxLength": 200
+        },
+        "city": {
+          "type": "string",
+          "description": "Kota/kabupaten kedudukan kantor.",
+          "maxLength": 100
+        },
+        "address": {
+          "type": "string",
+          "description": "Alamat lengkap kantor.",
+          "maxLength": 400
+        },
+        "phone": {
+          "type": "string",
+          "description": "Nomor telepon kantor.",
+          "maxLength": 50
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID admin terakhir yang mengubah pengaturan.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembaruan."
+        }
+      },
+      "required": ["officeName", "officeSubtitle", "city", "address", "phone", "updatedByUid", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Profil pengguna kantor dengan pemisahan PII dan kontrol role RBAC."
+    },
+    "/partners/{partnerId}": {
+      "schema": { "$ref": "#/entities/Partner" },
+      "description": "Master developer BTN Conven, BSN Syariah, serta cabang Fidusia FIF."
+    },
+    "/workItems/{workId}": {
+      "schema": { "$ref": "#/entities/WorkItem" },
+      "description": "Seluruh laporan pekerjaan Notaris & PPAT lintas 9 kategori dan tahun 2020–2060."
+    },
+    "/workItems/{workId}/progressLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ProgressLog" },
+      "description": "Log riwayat perubahan status tiap berkas (append-only)."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/OfficeSettings" },
+      "description": "Pengaturan profil & kop cetak laporan kantor (settingId: office)."
+    }
+  }
+}

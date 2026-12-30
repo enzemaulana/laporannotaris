@@ -1,0 +1,399 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Hardened Helpers ----------
+
+    function isValidId(id) {
+      return id is string
+        && id.size() > 0
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified()
+        && request.auth.token.email == 'ahmadmaulana1994@gmail.com';
+    }
+
+    function userDocPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasUserDoc() {
+      return exists(userDocPath(request.auth.uid));
+    }
+
+    function currentUserData() {
+      return get(userDocPath(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        isBootstrappedAdmin() || (
+          hasUserDoc()
+          && currentUserData().role == 'admin'
+          && currentUserData().isActive == true
+        )
+      );
+    }
+
+    function isActiveMember() {
+      return isVerified() && (
+        isBootstrappedAdmin() || (
+          hasUserDoc()
+          && currentUserData().isActive == true
+          && (currentUserData().role == 'admin' || currentUserData().role == 'staff')
+        )
+      );
+    }
+
+    function isOptionalDateString(val) {
+      return val is string
+        && (val.size() == 0 || (val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$')));
+    }
+
+    function isOptionalHttpUrl(val) {
+      return val is string
+        && val.size() <= 500
+        && (val.size() == 0 || val.matches('^https?://.*'));
+    }
+
+    function isValidDivision(val) {
+      return val is string && (val == 'PPAT' || val == 'NOTARIS');
+    }
+
+    function isValidCategoryKey(val) {
+      return val is string && val in [
+        'PPAT_PERORANGAN',
+        'BTN_CONVEN',
+        'BSN_SYARIAH',
+        'FIDUSIA',
+        'PT',
+        'CV',
+        'YAYASAN',
+        'PT_PERORANGAN',
+        'LAINNYA'
+      ];
+    }
+
+    function isValidStatus(val) {
+      return val is string && val in [
+        'BERKAS_MASUK',
+        'PENGECEKAN',
+        'PAJAK',
+        'AKAD_TTD',
+        'PROSES_BPN',
+        'MENUNGGU_BANK',
+        'SELESAI',
+        'TERTUNDA',
+        'BATAL'
+      ];
+    }
+
+    function isTerminalStatus(val) {
+      return val == 'SELESAI' || val == 'BATAL';
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'isActive', 'createdAt', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role is string && data.role in ['admin', 'staff', 'pending']
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartner(data) {
+      return data.keys().hasAll([
+          'group', 'companyName', 'projectName', 'notes', 'isActive',
+          'sortOrder', 'createdByUid', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'group', 'companyName', 'projectName', 'notes', 'isActive',
+          'sortOrder', 'createdByUid', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.group is string && data.group in ['BTN_CONVEN', 'BSN_SYARIAH', 'FIDUSIA']
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160
+        && data.projectName is string && data.projectName.size() <= 160
+        && data.notes is string && data.notes.size() <= 2000
+        && data.isActive is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.updatedByUid is string && isValidId(data.updatedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkItem(data) {
+      return data.keys().hasAll([
+          'recordNumber', 'division', 'categoryKey', 'partnerId', 'partnerName',
+          'projectName', 'entityName', 'clientName', 'serviceType', 'unitBlock',
+          'deedNumber', 'receivedDate', 'reportYear', 'reportMonth', 'targetDate',
+          'completedDate', 'status', 'priority', 'picName', 'attachmentUrl',
+          'notes', 'createdByUid', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'recordNumber', 'division', 'categoryKey', 'partnerId', 'partnerName',
+          'projectName', 'entityName', 'clientName', 'debtorCount', 'serviceType', 'unitBlock',
+          'deedNumber', 'receivedDate', 'reportYear', 'reportMonth', 'targetDate',
+          'completedDate', 'status', 'priority', 'picName', 'attachmentUrl',
+          'notes', 'createdByUid', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && (!('debtorCount' in data) || (data.debtorCount is int && data.debtorCount >= 1 && data.debtorCount <= 100000))
+        && data.recordNumber is string && data.recordNumber.size() <= 60
+        && isValidDivision(data.division)
+        && isValidCategoryKey(data.categoryKey)
+        && (
+          (data.division == 'PPAT' && data.categoryKey in ['PPAT_PERORANGAN', 'BTN_CONVEN', 'BSN_SYARIAH'])
+          || (data.division == 'NOTARIS' && data.categoryKey in ['FIDUSIA', 'PT', 'CV', 'YAYASAN', 'PT_PERORANGAN', 'LAINNYA'])
+        )
+        && data.partnerId is string && data.partnerId.size() <= 128
+        && (data.partnerId.size() == 0 || isValidId(data.partnerId))
+        && data.partnerName is string && data.partnerName.size() <= 160
+        && data.projectName is string && data.projectName.size() <= 160
+        && data.entityName is string && data.entityName.size() <= 200
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 200
+        && data.serviceType is string && data.serviceType.size() >= 1 && data.serviceType.size() <= 160
+        && data.unitBlock is string && data.unitBlock.size() <= 80
+        && data.deedNumber is string && data.deedNumber.size() <= 80
+        && data.receivedDate is string && data.receivedDate.size() == 10 && data.receivedDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.reportYear is int && data.reportYear >= 2020 && data.reportYear <= 2060
+        && data.reportMonth is int && data.reportMonth >= 1 && data.reportMonth <= 12
+        && isOptionalDateString(data.targetDate)
+        && isOptionalDateString(data.completedDate)
+        && isValidStatus(data.status)
+        && data.priority is string && data.priority in ['NORMAL', 'PRIORITAS']
+        && data.picName is string && data.picName.size() <= 120
+        && isOptionalHttpUrl(data.attachmentUrl)
+        && data.notes is string && data.notes.size() <= 2000
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.updatedByUid is string && isValidId(data.updatedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProgressLog(data) {
+      return data.keys().hasAll(['statusFrom', 'statusTo', 'note', 'actorUid', 'actorName', 'createdAt'])
+        && data.keys().hasOnly(['statusFrom', 'statusTo', 'note', 'actorUid', 'actorName', 'createdAt'])
+        && data.statusFrom is string && data.statusFrom.size() <= 40
+        && data.statusTo is string && isValidStatus(data.statusTo)
+        && data.note is string && data.note.size() <= 1000
+        && data.actorUid is string && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOfficeSettings(data) {
+      return data.keys().hasAll(['officeName', 'officeSubtitle', 'city', 'address', 'phone', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['officeName', 'officeSubtitle', 'city', 'address', 'phone', 'updatedByUid', 'updatedAt'])
+        && data.officeName is string && data.officeName.size() >= 1 && data.officeName.size() <= 160
+        && data.officeSubtitle is string && data.officeSubtitle.size() <= 200
+        && data.city is string && data.city.size() <= 100
+        && data.address is string && data.address.size() <= 400
+        && data.phone is string && data.phone.size() <= 50
+        && data.updatedByUid is string && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------- Collections ----------
+
+    // 1. Users (PII isolated to owner or Admin; self-escalation strictly blocked)
+    match /users/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(uid)
+        && isValidUser(incoming())
+        && request.auth.uid == uid
+        && incoming().uid == uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedAdmin() && incoming().role == 'admin' && incoming().isActive == true)
+          || (!isBootstrappedAdmin() && incoming().role == 'pending' && incoming().isActive == false)
+        );
+
+      allow update: if isVerified()
+        && isValidId(uid)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'isActive', 'updatedAt']))
+          || (
+            request.auth.uid == uid
+            && incoming().role == existing().role
+            && incoming().isActive == existing().isActive
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+
+    // 2. Partners (BTN Conven developers, BSN Syariah developers, FIF branches)
+    match /partners/{partnerId} {
+      allow get: if isValidId(partnerId) && isActiveMember();
+      allow list: if isActiveMember();
+
+      allow create: if isVerified()
+        && isValidId(partnerId)
+        && isValidPartner(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(partnerId)
+        && isValidPartner(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'group', 'companyName', 'projectName', 'notes', 'isActive', 'sortOrder', 'updatedByUid', 'updatedAt'
+          ]))
+          || (isActiveMember() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'notes', 'updatedByUid', 'updatedAt'
+          ]))
+        );
+
+      allow delete: if isValidId(partnerId) && isAdmin();
+    }
+
+    // 3. WorkItems (All 9 categories for Notaris & PPAT)
+    match /workItems/{workId} {
+      allow get: if isValidId(workId) && isActiveMember();
+      allow list: if isActiveMember();
+
+      allow create: if isVerified()
+        && isValidId(workId)
+        && isValidWorkItem(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isActiveMember()
+        && (
+          (incoming().categoryKey in ['BTN_CONVEN', 'BSN_SYARIAH', 'FIDUSIA']
+            && incoming().partnerId.size() > 0
+            && exists(/databases/$(database)/documents/partners/$(incoming().partnerId))
+            && get(/databases/$(database)/documents/partners/$(incoming().partnerId)).data.group == incoming().categoryKey)
+          || (!(incoming().categoryKey in ['BTN_CONVEN', 'BSN_SYARIAH', 'FIDUSIA'])
+            && incoming().partnerId.size() == 0)
+        );
+
+      allow update: if isVerified()
+        && isValidId(workId)
+        && isValidWorkItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'recordNumber', 'division', 'categoryKey', 'partnerId', 'partnerName',
+            'projectName', 'entityName', 'clientName', 'debtorCount', 'serviceType', 'unitBlock',
+            'deedNumber', 'receivedDate', 'reportYear', 'reportMonth', 'targetDate',
+            'completedDate', 'status', 'priority', 'picName', 'attachmentUrl',
+            'notes', 'updatedByUid', 'updatedAt'
+          ]))
+          || (
+            isActiveMember()
+            && !isTerminalStatus(existing().status)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'entityName', 'clientName', 'debtorCount', 'serviceType', 'unitBlock', 'deedNumber',
+              'receivedDate', 'reportYear', 'reportMonth', 'targetDate', 'completedDate',
+              'status', 'priority', 'picName', 'attachmentUrl', 'notes', 'updatedByUid', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(workId) && isAdmin();
+
+      // 4. ProgressLogs subcollection (Master Gate + append-only)
+      match /progressLogs/{logId} {
+        allow get: if isValidId(workId)
+          && isValidId(logId)
+          && isActiveMember()
+          && exists(/databases/$(database)/documents/workItems/$(workId));
+
+        allow list: if isValidId(workId)
+          && isActiveMember()
+          && exists(/databases/$(database)/documents/workItems/$(workId));
+
+        allow create: if isVerified()
+          && isValidId(workId)
+          && isValidId(logId)
+          && isValidProgressLog(incoming())
+          && incoming().actorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && isActiveMember()
+          && exists(/databases/$(database)/documents/workItems/$(workId));
+
+        allow update: if false;
+        allow delete: if isValidId(workId) && isValidId(logId) && isAdmin();
+      }
+    }
+
+    // 5. Office Settings
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'office' && isActiveMember();
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(settingId)
+        && settingId == 'office'
+        && isValidOfficeSettings(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(settingId)
+        && settingId == 'office'
+        && isValidOfficeSettings(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'officeName', 'officeSubtitle', 'city', 'address', 'phone', 'updatedByUid', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

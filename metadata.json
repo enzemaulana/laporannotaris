@@ -1,0 +1,6 @@
+{
+  "name": "Notaris & PPAT Sonia Alini Asmarani",
+  "description": "Sistem laporan kerjaan, monitoring debitur, grafik progres, dan rekap harian hingga tahunan untuk kantor Notaris & PPAT Sonia Alini Asmarani.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,131 @@
+/**
+ * Security TDD specification runner for firestore.rules.
+ * Requires Firebase Emulator Suite (`@firebase/rules-unit-testing`) when executed locally:
+ *   firebase emulators:exec --only firestore "npx tsx firestore.rules.test.ts"
+ *
+ * All 12 "Dirty Dozen" adversarial payloads are enumerated below and MUST return PERMISSION_DENIED.
+ */
+
+export const DIRTY_DOZEN_CASES = [
+  {
+    id: 'DD-01',
+    name: 'Unauthenticated read on /workItems',
+    operation: 'list',
+    path: 'workItems',
+    auth: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'DD-02',
+    name: 'Unverified admin email spoof on /users/{uid}',
+    operation: 'create',
+    path: 'users/spoof_uid',
+    auth: { uid: 'spoof_uid', email: 'ahmadmaulana1994@gmail.com', email_verified: false },
+    payload: {
+      uid: 'spoof_uid',
+      email: 'ahmadmaulana1994@gmail.com',
+      displayName: 'Spoof',
+      role: 'admin',
+      isActive: true,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'DD-03',
+    name: 'Self-assigned admin role on /users/{uid} create',
+    operation: 'create',
+    path: 'users/attacker_uid',
+    auth: { uid: 'attacker_uid', email: 'attacker@example.com', email_verified: true },
+    payload: {
+      uid: 'attacker_uid',
+      email: 'attacker@example.com',
+      displayName: 'Attacker',
+      role: 'admin',
+      isActive: true,
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'DD-04',
+    name: 'Privilege escalation on /users/{uid} update',
+    operation: 'update',
+    path: 'users/staff_uid',
+    auth: { uid: 'staff_uid', email: 'staff@example.com', email_verified: true },
+    payload: { role: 'admin', isActive: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'DD-05',
+    name: 'Pending user listing /workItems',
+    operation: 'list',
+    path: 'workItems',
+    auth: { uid: 'pending_uid', email: 'pending@example.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'DD-06',
+    name: 'PII leak on /users/{otherUid} get by staff',
+    operation: 'get',
+    path: 'users/other_uid',
+    auth: { uid: 'staff_uid', email: 'staff@example.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'DD-07',
+    name: 'Shadow ghost field on /workItems create',
+    operation: 'create',
+    path: 'workItems/wi_shadow',
+    auth: { uid: 'staff_uid', email: 'staff@example.com', email_verified: true },
+    payload: {
+      isVerified: true,
+      division: 'PPAT',
+      categoryKey: 'PPAT_PERORANGAN',
+      clientName: 'Debitur Uji',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'DD-08',
+    name: 'Identity spoofing createdByUid on /workItems create',
+    operation: 'create',
+    path: 'workItems/wi_spoof',
+    auth: { uid: 'staff_uid', email: 'staff@example.com', email_verified: true },
+    payload: { createdByUid: 'admin_uid', updatedByUid: 'staff_uid' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'DD-09',
+    name: 'Orphan partnerId reference on /workItems create',
+    operation: 'create',
+    path: 'workItems/wi_orphan',
+    auth: { uid: 'staff_uid', email: 'staff@example.com', email_verified: true },
+    payload: { partnerId: 'non_existent_partner_id' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'DD-10',
+    name: 'ID poisoning with invalid characters',
+    operation: 'create',
+    path: 'workItems/bad id with spaces!',
+    auth: { uid: 'staff_uid', email: 'staff@example.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'DD-11',
+    name: 'Value/year poisoning outside 2020..2060',
+    operation: 'create',
+    path: 'workItems/wi_year',
+    auth: { uid: 'staff_uid', email: 'staff@example.com', email_verified: true },
+    payload: { reportYear: 2099, reportMonth: 13 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'DD-12',
+    name: 'Terminal state override & timestamp spoofing by staff',
+    operation: 'update',
+    path: 'workItems/wi_completed',
+    auth: { uid: 'staff_uid', email: 'staff@example.com', email_verified: true },
+    payload: { status: 'BERKAS_MASUK', updatedAt: '2026-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+] as const;
